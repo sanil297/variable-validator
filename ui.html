@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Variable Validator</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:         #0f1117;
+    --surface:    #181c27;
+    --surface2:   #1e2333;
+    --border:     #2a2f42;
+    --border2:    #353a50;
+    --accent:     #6c8eff;
+    --accent-dim: #3d5acc;
+    --green:      #2dd4a0;
+    --yellow:     #f5c542;
+    --red:        #ff5f6d;
+    --text:       #e4e8f7;
+    --text-muted: #6b7394;
+    --text-dim:   #9299b8;
+    --radius:     8px;
+    --font:       'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  }
+
+  html, body {
+    width: 340px;
+    height: 580px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow: hidden;
+  }
+
+  #app { display: flex; flex-direction: column; height: 100%; }
+
+  /* Header */
+  header {
+    padding: 12px 16px 10px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .header-row { display: flex; align-items: center; justify-content: space-between; }
+  .logo { display: flex; align-items: center; gap: 8px; }
+  .logo-icon {
+    width: 22px; height: 22px;
+    background: linear-gradient(135deg, var(--accent) 0%, #a78bfa 100%);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px;
+  }
+  .logo-text { font-size: 13px; font-weight: 600; letter-spacing: -0.01em; }
+  .logo-badge {
+    font-size: 9px; font-weight: 600;
+    background: var(--surface2); color: var(--text-muted);
+    border: 1px solid var(--border);
+    padding: 1px 5px; border-radius: 4px;
+    letter-spacing: 0.04em; text-transform: uppercase;
+  }
+
+  /* Section */
+  .section { padding: 10px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .section-label {
+    font-size: 10px; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--text-muted); margin-bottom: 8px;
+  }
+
+  /* Checkboxes — 2-column grid of property pills */
+  .checkboxes { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+  /* FIX: use div not label to avoid browser native checkbox conflicts */
+  .cb-item {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 8px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--surface);
+    cursor: pointer; user-select: none;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .cb-item:hover { border-color: var(--border2); background: var(--surface2); }
+  .cb-item.on { border-color: var(--accent-dim); }
+
+  .cb-box {
+    width: 14px; height: 14px; border-radius: 3px;
+    border: 1.5px solid var(--border2); background: var(--bg);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; transition: background 0.15s, border-color 0.15s;
+  }
+  .cb-item.on .cb-box { background: var(--accent); border-color: var(--accent); }
+  .cb-check { display: none; width: 7px; height: 5px; }
+  .cb-item.on .cb-check { display: block; }
+
+  .cb-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .cb-label { font-size: 10px; font-weight: 500; color: var(--text-muted); }
+  .cb-item.on .cb-label { color: var(--text); }
+
+  .dot-fill    { background: #ff5f6d; }
+  .dot-stroke  { background: #ff9f7f; }
+  .dot-typo    { background: #a78bfa; }
+  .dot-radius  { background: #f5c542; }
+  .dot-gap     { background: #2dd4a0; }
+  .dot-padding { background: #6c8eff; }
+
+  /* Scan button */
+  .scan-section { padding: 10px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .btn-scan {
+    width: 100%; padding: 9px 16px;
+    background: var(--accent); color: #fff;
+    border: none; border-radius: var(--radius);
+    font-size: 12px; font-weight: 600; font-family: var(--font);
+    cursor: pointer; letter-spacing: 0.01em;
+    display: flex; align-items: center; justify-content: center; gap: 7px;
+    transition: background 0.15s, transform 0.1s;
+  }
+  .btn-scan:hover { background: #7d9fff; }
+  .btn-scan:active { transform: scale(0.98); }
+  .btn-scan:disabled { background: var(--surface2); color: var(--text-muted); cursor: not-allowed; }
+
+  .spinner {
+    width: 12px; height: 12px;
+    border: 2px solid rgba(255,255,255,0.3);
+    border-top-color: #fff; border-radius: 50%;
+    animation: spin 0.6s linear infinite; display: none;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Score panel */
+  #score-panel { display: none; padding: 10px 16px; border-bottom: 1px solid var(--border); flex-shrink: 0; }
+  .score-row { display: flex; align-items: center; gap: 12px; }
+  .score-ring { width: 52px; height: 52px; flex-shrink: 0; position: relative; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .ring-bg { stroke: var(--surface2); }
+  .ring-arc { stroke-linecap: round; transition: stroke-dashoffset 0.6s cubic-bezier(0.25,0.8,0.25,1), stroke 0.4s; }
+  .score-center { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; }
+  .score-info { flex: 1; }
+  .score-pct { font-size: 22px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+  .score-label { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .score-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 3px 9px; border-radius: 20px;
+    font-size: 10px; font-weight: 700; text-transform: uppercase;
+    letter-spacing: 0.06em; margin-top: 5px;
+  }
+  .score-pill.pass    { background: rgba(45,212,160,0.12); color: var(--green); }
+  .score-pill.warning { background: rgba(245,197,66,0.12);  color: var(--yellow); }
+  .score-pill.fail    { background: rgba(255,95,109,0.12);  color: var(--red); }
+  .score-meta { font-size: 10px; color: var(--text-muted); margin-top: 8px; }
+  .score-meta span { color: var(--text-dim); }
+  .prog-bar { height: 2px; background: var(--surface2); border-radius: 2px; margin-top: 7px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 2px; background: var(--accent); transition: width 0.6s cubic-bezier(0.25,0.8,0.25,1); }
+
+  /* Results */
+  #results-panel { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+  .results-header {
+    padding: 8px 16px 5px;
+    display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .results-title { font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+  .btn-run-again { font-size: 10px; font-weight: 600; color: var(--accent); background: none; border: none; cursor: pointer; font-family: var(--font); padding: 0; opacity: 0.8; transition: opacity 0.15s; }
+  .btn-run-again:hover { opacity: 1; }
+
+  .issue-list { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+  .issue-list::-webkit-scrollbar { width: 4px; }
+  .issue-list::-webkit-scrollbar-track { background: transparent; }
+  .issue-list::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 4px; }
+
+  .issue-item {
+    display: flex; align-items: center; gap: 8px;
+    padding: 7px 8px; border-radius: 6px; margin-bottom: 3px;
+    transition: background 0.12s;
+  }
+  .issue-item:hover { background: var(--surface2); }
+  .issue-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+  .issue-body { flex: 1; min-width: 0; }
+  .issue-name { font-size: 11px; font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .issue-meta { display: flex; align-items: center; gap: 5px; margin-top: 1px; }
+  .issue-type { font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+  .issue-sep { font-size: 9px; color: var(--border2); }
+  .issue-value { font-size: 9px; color: var(--text-muted); font-family: 'SF Mono', 'Fira Code', monospace; }
+
+  .btn-show {
+    font-size: 10px; font-weight: 600; color: var(--accent);
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 5px; padding: 3px 7px; cursor: pointer;
+    font-family: var(--font); flex-shrink: 0; white-space: nowrap;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn-show:hover { background: var(--surface2); border-color: var(--accent-dim); }
+
+  /* States */
+  .state-idle, .state-empty {
+    display: flex; flex-direction: column; align-items: center;
+    justify-content: center; flex: 1; gap: 8px;
+    color: var(--text-muted); padding: 24px; text-align: center;
+  }
+  .state-icon { font-size: 28px; opacity: 0.4; }
+  .state-title { font-size: 12px; font-weight: 600; color: var(--text-dim); }
+  .state-desc { font-size: 11px; color: var(--text-muted); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- Header -->
+  <header>
+    <div class="header-row">
+      <div class="logo">
+        <div class="logo-icon">✦</div>
+        <span class="logo-text">Variable Validator</span>
+      </div>
+      <span class="logo-badge">MVP</span>
+    </div>
+  </header>
+
+  <!-- Options — property-named checkboxes using divs (not labels) to avoid native toggle conflicts -->
+  <div class="section">
+    <div class="section-label">Properties to Scan</div>
+    <div class="checkboxes" id="checkboxes">
+
+      <div class="cb-item on" id="cb-fillColor">
+        <div class="cb-box">
+          <svg class="cb-check" viewBox="0 0 7 5" fill="none">
+            <path d="M1 2.5L2.8 4.2L6 1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="cb-dot dot-fill"></span>
+        <span class="cb-label">Fill Color</span>
+      </div>
+
+      <div class="cb-item on" id="cb-strokeColor">
+        <div class="cb-box">
+          <svg class="cb-check" viewBox="0 0 7 5" fill="none">
+            <path d="M1 2.5L2.8 4.2L6 1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="cb-dot dot-stroke"></span>
+        <span class="cb-label">Stroke Color</span>
+      </div>
+
+      <div class="cb-item on" id="cb-typography">
+        <div class="cb-box">
+          <svg class="cb-check" viewBox="0 0 7 5" fill="none">
+            <path d="M1 2.5L2.8 4.2L6 1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="cb-dot dot-typo"></span>
+        <span class="cb-label">Typography</span>
+      </div>
+
+      <div class="cb-item on" id="cb-cornerRadius">
+        <div class="cb-box">
+          <svg class="cb-check" viewBox="0 0 7 5" fill="none">
+            <path d="M1 2.5L2.8 4.2L6 1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="cb-dot dot-radius"></span>
+        <span class="cb-label">Corner Radius</span>
+      </div>
+
+      <div class="cb-item on" id="cb-itemSpacing">
+        <div class="cb-box">
+          <svg class="cb-check" viewBox="0 0 7 5" fill="none">
+            <path d="M1 2.5L2.8 4.2L6 1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="cb-dot dot-gap"></span>
+        <span class="cb-label">Gap</span>
+      </div>
+
+      <div class="cb-item on" id="cb-padding">
+        <div class="cb-box">
+          <svg class="cb-check" viewBox="0 0 7 5" fill="none">
+            <path d="M1 2.5L2.8 4.2L6 1" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="cb-dot dot-padding"></span>
+        <span class="cb-label">Padding</span>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Scan Button -->
+  <div class="scan-section">
+    <button class="btn-scan" id="btn-scan">
+      <div class="spinner" id="spinner"></div>
+      <span id="btn-label">Scan Selection</span>
+    </button>
+  </div>
+
+  <!-- Score Panel -->
+  <div id="score-panel">
+    <div class="score-row">
+      <div class="score-ring">
+        <svg width="52" height="52" viewBox="0 0 52 52">
+          <circle class="ring-bg" cx="26" cy="26" r="21" fill="none" stroke-width="5"/>
+          <circle class="ring-arc" id="ring-arc" cx="26" cy="26" r="21"
+            fill="none" stroke-width="5"
+            stroke-dasharray="131.9"
+            stroke-dashoffset="131.9"
+          />
+        </svg>
+      </div>
+      <div class="score-info">
+        <div class="score-pct" id="score-pct">—</div>
+        <div class="score-label">Compliance Score</div>
+        <div class="score-pill" id="score-pill">—</div>
+        <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+      </div>
+    </div>
+    <div class="score-meta" id="score-meta"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results-panel">
+    <div class="state-idle" id="state-idle">
+      <div class="state-icon">⟡</div>
+      <div class="state-title">Ready to Scan</div>
+      <div class="state-desc">Select one or more frames, then press <strong>Scan Selection</strong> to detect raw values.</div>
+    </div>
+    <div class="state-idle" id="state-no-selection" style="display:none;">
+      <div class="state-icon">⊹</div>
+      <div class="state-title">No Selection</div>
+      <div class="state-desc">Select a frame, component, or group on the canvas, then scan.</div>
+    </div>
+    <div class="state-idle" id="state-no-categories" style="display:none;">
+      <div class="state-icon">☐</div>
+      <div class="state-title">No Properties Selected</div>
+      <div class="state-desc">Enable at least one property above to run a scan.</div>
+    </div>
+    <div id="state-results" style="display:none; flex-direction:column; flex:1; overflow:hidden;">
+      <div class="results-header">
+        <span class="results-title" id="results-count">Issues</span>
+        <button class="btn-run-again" id="btn-run-again">↺ Run Again</button>
+      </div>
+      <div class="issue-list" id="issue-list"></div>
+    </div>
+    <div class="state-empty" id="state-empty" style="display:none;">
+      <div class="state-icon">✓</div>
+      <div class="state-title">All Clear</div>
+      <div class="state-desc">No issues found for selected properties. Everything looks good!</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+// Keyed to match exactly what code.js reads from the message
+var opts = {
+  fillColor:    true,
+  strokeColor:  true,
+  typography:   true,
+  cornerRadius: true,
+  itemSpacing:  true,
+  padding:      true,
+};
+
+// ── Checkbox Toggle ───────────────────────────────────────────────────────────
+// Using plain divs with manual click — avoids ALL browser/Figma label+input conflicts
+
+var cbIds = ['fillColor', 'strokeColor', 'typography', 'cornerRadius', 'itemSpacing', 'padding'];
+
+cbIds.forEach(function(key) {
+  var el = document.getElementById('cb-' + key);
+  if (!el) return;
+  el.addEventListener('click', function(e) {
+    e.stopPropagation();
+    opts[key] = !opts[key];
+    if (opts[key]) {
+      el.classList.add('on');
+    } else {
+      el.classList.remove('on');
+    }
+  });
+});
+
+// ── Scan ──────────────────────────────────────────────────────────────────────
+
+var btnScan  = document.getElementById('btn-scan');
+var btnAgain = document.getElementById('btn-run-again');
+var spinner  = document.getElementById('spinner');
+var btnLabel = document.getElementById('btn-label');
+
+function triggerScan() {
+  var anyOn = false;
+  cbIds.forEach(function(k) { if (opts[k]) anyOn = true; });
+  if (!anyOn) {
+    // show a gentle hint instead of doing nothing
+    document.getElementById('state-idle').style.display = 'none';
+    document.getElementById('state-no-selection').style.display = 'none';
+    document.getElementById('state-results').style.display = 'none';
+    document.getElementById('state-empty').style.display = 'none';
+    var noCat = document.getElementById('state-no-categories');
+    if (noCat) noCat.style.display = 'flex';
+    return;
+  }
+  var noCat = document.getElementById('state-no-categories');
+  if (noCat) noCat.style.display = 'none';
+
+  btnScan.disabled = true;
+  spinner.style.display = 'block';
+  btnLabel.textContent = 'Scanning…';
+
+  // Small delay so UI repaints before the scan blocks the thread
+  setTimeout(function() {
+    parent.postMessage({
+      pluginMessage: {
+        type:         'scan',
+        fillColor:    opts.fillColor,
+        strokeColor:  opts.strokeColor,
+        typography:   opts.typography,
+        cornerRadius: opts.cornerRadius,
+        itemSpacing:  opts.itemSpacing,
+        padding:      opts.padding,
+      }
+    }, '*');
+  }, 30);
+}
+
+btnScan.addEventListener('click', triggerScan);
+btnAgain.addEventListener('click', triggerScan);
+
+// ── Issue type display map ────────────────────────────────────────────────────
+
+var TYPE_META = {
+  'raw-fill-color':    { label: 'Fill Color',    dot: 'dot-fill' },
+  'raw-stroke-color':  { label: 'Stroke Color',  dot: 'dot-stroke' },
+  'raw-typography':    { label: 'Typography',    dot: 'dot-typo' },
+  'raw-corner-radius': { label: 'Corner Radius', dot: 'dot-radius' },
+  'raw-item-spacing':  { label: 'Gap',           dot: 'dot-gap' },
+  'raw-padding':       { label: 'Padding',       dot: 'dot-padding' },
+};
+
+// ── Render Results ────────────────────────────────────────────────────────────
+
+function escHtml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderResults(issues, totalChecks, elapsed) {
+  btnScan.disabled = false;
+  spinner.style.display = 'none';
+  btnLabel.textContent = 'Scan Selection';
+
+  var issueCount = issues.length;
+  var passCount  = totalChecks - issueCount;
+  var pct = totalChecks > 0 ? Math.round((passCount / totalChecks) * 100) : 100;
+
+  document.getElementById('score-panel').style.display = 'block';
+  document.getElementById('score-pct').textContent = pct + '%';
+
+  var pill = document.getElementById('score-pill');
+  var arc  = document.getElementById('ring-arc');
+  if (pct >= 90) {
+    pill.textContent = '✓ Pass';
+    pill.className = 'score-pill pass';
+    arc.style.stroke = '#2dd4a0';
+  } else if (pct >= 80) {
+    pill.textContent = '⚠ Warning';
+    pill.className = 'score-pill warning';
+    arc.style.stroke = '#f5c542';
+  } else {
+    pill.textContent = '✗ Fail';
+    pill.className = 'score-pill fail';
+    arc.style.stroke = '#ff5f6d';
+  }
+
+  var circ = 131.9;
+  setTimeout(function() {
+    arc.style.strokeDashoffset = circ - (pct / 100) * circ;
+  }, 20);
+
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('score-meta').innerHTML =
+    '<span>' + passCount + '</span> passed · ' +
+    '<span>' + issueCount + '</span> issues · ' +
+    '<span>' + totalChecks + '</span> checks · ' +
+    elapsed + 'ms';
+
+  hideAllStates();
+
+  if (issueCount === 0) {
+    document.getElementById('state-empty').style.display = 'flex';
+    return;
+  }
+  var stateResults = document.getElementById('state-results');
+  stateResults.style.display = 'flex';
+  document.getElementById('results-count').textContent =
+    issueCount + ' Issue' + (issueCount !== 1 ? 's' : '');
+
+  var list = document.getElementById('issue-list');
+  list.innerHTML = '';
+
+  // Remove old click listener by cloning
+  var newList = list.cloneNode(false);
+  list.parentNode.replaceChild(newList, list);
+
+  for (var i = 0; i < issues.length; i++) {
+    var issue = issues[i];
+    var meta  = TYPE_META[issue.type] || { label: issue.type, dot: 'dot-fill' };
+    var item  = document.createElement('div');
+    item.className = 'issue-item';
+    item.innerHTML =
+      '<div class="issue-dot ' + meta.dot + '"></div>' +
+      '<div class="issue-body">' +
+        '<div class="issue-name" title="' + escHtml(issue.name) + '">' + escHtml(issue.name) + '</div>' +
+        '<div class="issue-meta">' +
+          '<span class="issue-type">' + escHtml(meta.label) + '</span>' +
+          '<span class="issue-sep">·</span>' +
+          '<span class="issue-value">' + escHtml(issue.value) + '</span>' +
+        '</div>' +
+      '</div>' +
+      '<button class="btn-show" data-id="' + escHtml(issue.id) + '">Show</button>';
+    newList.appendChild(item);
+  }
+
+  newList.addEventListener('click', function(e) {
+    var btn = e.target;
+    // walk up in case click hit child element
+    while (btn && !btn.classList.contains('btn-show')) {
+      btn = btn.parentElement;
+    }
+    if (!btn) return;
+    parent.postMessage({ pluginMessage: { type: 'show-layer', id: btn.getAttribute('data-id') } }, '*');
+  });
+}
+
+function hideAllStates() {
+  document.getElementById('state-idle').style.display = 'none';
+  document.getElementById('state-no-selection').style.display = 'none';
+  document.getElementById('state-no-categories').style.display = 'none';
+  document.getElementById('state-results').style.display = 'none';
+  document.getElementById('state-empty').style.display = 'none';
+}
+
+// ── Messages from plugin ──────────────────────────────────────────────────────
+
+window.onmessage = function(event) {
+  var msg = event.data && event.data.pluginMessage;
+  if (!msg) return;
+  if (msg.type === 'result') {
+    renderResults(msg.issues, msg.totalChecks, msg.elapsed);
+  }
+  if (msg.type === 'no-selection') {
+    btnScan.disabled = false;
+    spinner.style.display = 'none';
+    btnLabel.textContent = 'Scan Selection';
+    hideAllStates();
+    document.getElementById('state-no-selection').style.display = 'flex';
+  }
+};
+</script>
+</body>
+</html>
